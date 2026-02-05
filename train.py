@@ -10,23 +10,20 @@ from Model.dataset import Loader
 
 
 
-def dice_loss(pred, target, smooth=1e-6):
-    pred = torch.sigmoid(pred)  # if logits
+def dice_loss(logits, targets, eps=1e-6):
+    probs = torch.sigmoid(logits)
+    probs = probs.view(-1)
+    targets = targets.view(-1)
 
-    pred = pred.contiguous().view(-1)
-    target = target.contiguous().view(-1)
-
-    intersection = (pred * target).sum()
-    dice = (2. * intersection + smooth) / (
-        pred.sum() + target.sum() + smooth
-    )
-
+    intersection = (probs * targets).sum()
+    dice = (2*intersection + eps) / (probs.sum() + targets.sum() + eps)
     return 1 - dice
 
-def combined_loss(pred, target):
-    bce = F.binary_cross_entropy_with_logits(pred, target)
-    dice = dice_loss(pred, target)
-    return 0.5 * bce + 0.5 * dice
+def combined_loss(logits, targets):
+    bce = F.binary_cross_entropy_with_logits(logits, targets)
+    d   = dice_loss(logits, targets)
+    return 0.5*bce + 0.5*d
+
 
 
 
@@ -48,7 +45,8 @@ def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, n
             optimizer.zero_grad()
 
             # calculate loss
-            loss = criterion(y_pred, mask)
+            #loss = criterion(y_pred, mask)
+            loss = combined_loss(y_pred, mask)
             #loss = combined_loss(y_pred, mask)
             train_running_loss += loss.item()
 
@@ -69,7 +67,8 @@ def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, n
                 mask = img_mask[1].float().to(device)
 
                 y_pred = model(img)
-                loss = criterion(y_pred, mask)
+                #loss = criterion(y_pred, mask)
+                loss = combined_loss(y_pred, mask)
 
                 val_running_loss += loss.item()
             
@@ -88,8 +87,8 @@ def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, n
 
 
 
-def create_and_train_model(data_path, batch_size, num_epochs, save_path, learning_rate, device="cpu"):
-    train_dataset = Loader(data_path, 30)
+def create_and_train_model(data_path, batch_size, num_epochs, num_images, save_path, learning_rate, device="cpu"):
+    train_dataset = Loader(data_path, num_images)
 
     generator = torch.Generator().manual_seed(42)
     #train_dataset, val_dataset, _ = random_split(train_dataset, [0.4, 0.1, 0.5], generator=generator) # 80% train data, 20% test data
@@ -97,10 +96,10 @@ def create_and_train_model(data_path, batch_size, num_epochs, save_path, learnin
 
     train_dataloader = DataLoader(dataset=train_dataset,
                                 batch_size=batch_size,
-                                shuffle=True)
+                                shuffle=False)
     val_dataloader = DataLoader(dataset=val_dataset,
                                 batch_size=batch_size,
-                                shuffle = True)
+                                shuffle = False)
     
     model = UNet(in_channels=3, num_classes=1).to(device)
     optimizer = optim.AdamW(model.parameters(), lr=learning_rate)   # type of optimizer for modifying weights
@@ -115,8 +114,8 @@ def create_and_train_model(data_path, batch_size, num_epochs, save_path, learnin
                 save_path=save_path)
 
 
-def improve_model(model_path, data_path, batch_size, num_epochs, save_path, learning_rate, device="cpu"):
-    train_dataset = Loader(data_path, 30)
+def improve_model(model_path, data_path, batch_size, num_epochs, num_images, save_path, learning_rate, device="cpu"):
+    train_dataset = Loader(data_path, num_images)
 
     generator = torch.Generator().manual_seed(42)
     #train_dataset, val_dataset, _ = random_split(train_dataset, [0.4, 0.1, 0.5], generator=generator) # 80% train data, 20% test data
@@ -143,21 +142,22 @@ def improve_model(model_path, data_path, batch_size, num_epochs, save_path, lear
                 num_epochs=num_epochs, 
                 save_path=save_path)
 
-    
+
 
 
 
 if __name__ == "__main__":
-    LEARNING_RATE = 3e-6
+    LEARNING_RATE = 3e-4
     BATCH_SIZE = 30
-    EPOCHS = 5
+    NUM_IMAGES = None # None for entire dataset
+    EPOCHS = 1
     DATA_PATH = "Data/"
-    MODEL_SAVE_PATH = "Model/models/model04.pth"
-    MODEL_PATH = "Model/models/model03.pth"
+    MODEL_PATH = "Model/models/model10.pth"
+    MODEL_SAVE_PATH = "Model/models/model11.pth"
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     
-    #create_and_train_model(DATA_PATH, BATCH_SIZE, EPOCHS, MODEL_SAVE_PATH, LEARNING_RATE, device)
+    #create_and_train_model(DATA_PATH, BATCH_SIZE, EPOCHS, NUM_IMAGES, MODEL_SAVE_PATH, LEARNING_RATE, device)
 
-    improve_model(MODEL_PATH, DATA_PATH, BATCH_SIZE, EPOCHS, MODEL_SAVE_PATH, LEARNING_RATE, device)
+    improve_model(MODEL_PATH, DATA_PATH, BATCH_SIZE, EPOCHS, NUM_IMAGES, MODEL_SAVE_PATH, LEARNING_RATE, device)
 

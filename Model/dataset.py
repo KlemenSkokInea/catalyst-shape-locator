@@ -2,6 +2,7 @@ import os
 from PIL import Image
 from torch.utils.data.dataset import Dataset
 from torchvision import transforms
+from torchvision.transforms import InterpolationMode
 
 
 
@@ -17,13 +18,16 @@ class Loader(Dataset):
             self.masks = sorted([root_path+"/train_masks/"+i for i in os.listdir(root_path+"/train_masks/")])
 
         # set batch size
-        epoch_size = min(len(self.images), size if size is not None else 100)
-
+        epoch_size = min(len(self.images), size if size is not None else len(self.images))
         self.images = self.images[:epoch_size]
         self.masks = self.masks[:epoch_size]
 
-        self.transform = transforms.Compose([
-            transforms.Resize((512, 512)),
+        self.img_transform = transforms.Compose([
+            transforms.Resize((512, 512), interpolation=InterpolationMode.BILINEAR),
+            transforms.ToTensor()
+        ])
+        self.mask_transform = transforms.Compose([
+            transforms.Resize((512, 512), interpolation=InterpolationMode.NEAREST),
             transforms.ToTensor()
         ])
 
@@ -31,7 +35,7 @@ class Loader(Dataset):
         img = Image.open(self.images[index]).convert("RGB")
         mask = Image.open(self.masks[index]).convert("L")
 
-        return self.transform(img) / 255.0, self.transform(mask) / 255.0
+        return self.img_transform(img), self.mask_transform(mask)
     
     def __len__(self):
         return len(self.images)
@@ -45,7 +49,7 @@ class Loader(Dataset):
         try:
             img = Image.open(path).convert("RGB")
             mask = Image.open(mask_path).convert("L")
-            return transform(img) / 255.0, transform(mask) / 255.0
+            return transform(img), transform(mask)
         except:
             print(F"Unable to load image: {path}.")
             return None
