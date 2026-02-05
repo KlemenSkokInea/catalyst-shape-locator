@@ -91,17 +91,19 @@ def single_image_inference_v2(image_pth, model_pth, device):
     model.load_state_dict(torch.load(model_pth, map_location=torch.device(device)))
 
     transform = transforms.Compose([
-        transforms.Resize((512, 512)),
+        transforms.Resize((512, 512), interpolation=transforms.InterpolationMode.BILINEAR),
         transforms.ToTensor()])
 
     img = transform(Image.open(image_pth)).float().to(device)
     img = img.unsqueeze(0)
-   
+
 
     with torch.no_grad():
         logits = model(img)
         probs = torch.sigmoid(logits)
-        pred_mask = (probs > 0.5).float()
+        #pred_mask = (probs > 0.1).float()
+        pred_mask = probs.float()
+
 
     print("logits:", logits.min().item(), logits.max().item())
     print("probs :", probs.min().item(), probs.max().item())
@@ -115,14 +117,15 @@ def single_image_inference_v2(image_pth, model_pth, device):
 
     plt.figure(figsize=(10,5))
 
+
     plt.subplot(1,2,1)
     plt.imshow(img_np)
-    plt.title("Input")
+    plt.title(image_pth.split('/')[-1])
     plt.axis('off')
 
     plt.subplot(1,2,2)
     plt.imshow(mask_np, cmap='gray')
-    plt.title("Mask")
+    plt.title(model_pth.split('/')[-1])
     plt.axis('off')
 
     plt.show()
@@ -132,8 +135,8 @@ def single_image_inference_v2(image_pth, model_pth, device):
 
 
 if __name__ == "__main__":
-    model_path = "Model/models/model02.pth"
-    image_path = "Data/train/8354413.png"
+    model_path = "Model/models/model10.pth"
+    image_path = "Data/train/8354442.png"
     mask_path = "Data/manual_test_masks/8423746.png"
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
