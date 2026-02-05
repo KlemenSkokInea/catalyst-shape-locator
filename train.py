@@ -1,0 +1,163 @@
+import torch
+from torch import optim, nn
+from torch.utils.data import DataLoader, random_split
+import torch.nn.functional as F
+from tqdm import tqdm
+
+from Model.unet import UNet 
+from Model.dataset import Loader
+
+
+
+
+def dice_loss(pred, target, smooth=1e-6):
+    pred = torch.sigmoid(pred)  # if logits
+
+    pred = pred.contiguous().view(-1)
+    target = target.contiguous().view(-1)
+
+    intersection = (pred * target).sum()
+    dice = (2. * intersection + smooth) / (
+        pred.sum() + target.sum() + smooth
+    )
+
+    return 1 - dice
+
+def combined_loss(pred, target):
+    bce = F.binary_cross_entropy_with_logits(pred, target)
+    dice = dice_loss(pred, target)
+    return 0.5 * bce + 0.5 * dice
+
+
+
+def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, num_epochs, save_path):
+    # training
+    for epoch in tqdm(range(num_epochs)):
+
+        # training loop
+        model.train()
+        train_running_loss = 0
+        for idx, img_mask in enumerate(tqdm(train_dataloader)):
+            img = img_mask[0].float().to(device)
+            mask = img_mask[1].float().to(device)
+
+            # make a prediction
+            y_pred = model(img)
+
+            # reset gradients
+            optimizer.zero_grad()
+
+            # calculate loss
+            loss = criterion(y_pred, mask)
+            #loss = combined_loss(y_pred, mask)
+            train_running_loss += loss.item()
+
+            # update weights            
+            loss.backward()
+            optimizer.step()
+
+
+        train_loss = train_running_loss / (idx + 1)
+
+
+        # evaluation loop
+        model.eval()
+        val_running_loss = 0
+        with torch.no_grad():
+            for idx, img_mask in enumerate(tqdm(val_dataloader)):
+                img = img_mask[0].float().to(device)
+                mask = img_mask[1].float().to(device)
+
+                y_pred = model(img)
+                loss = criterion(y_pred, mask)
+
+                val_running_loss += loss.item()
+            
+            val_loss = val_running_loss / (idx + 1)
+
+
+        print("-"*30)
+        print(f"Train Loss EPOCH {epoch+1}: {train_loss:.4f}")
+        print(f"Valid Loss EPOCH {epoch+1}. {val_loss:.4f}")
+        print("-"*30)
+            
+        
+    print(f"Saving the model to {save_path}")
+    torch.save(model.state_dict(), save_path)
+
+
+
+
+def create_and_train_model(data_path, batch_size, num_epochs, save_path, learning_rate, device="cpu"):
+    train_dataset = Loader(data_path, 30)
+
+    generator = torch.Generator().manual_seed(42)
+    #train_dataset, val_dataset, _ = random_split(train_dataset, [0.4, 0.1, 0.5], generator=generator) # 80% train data, 20% test data
+    train_dataset, val_dataset = random_split(train_dataset, [0.8, 0.2], generator=generator) # 80% train data, 20% test data
+
+    train_dataloader = DataLoader(dataset=train_dataset,
+                                batch_size=batch_size,
+                                shuffle=True)
+    val_dataloader = DataLoader(dataset=val_dataset,
+                                batch_size=batch_size,
+                                shuffle = True)
+    
+    model = UNet(in_channels=3, num_classes=1).to(device)
+    optimizer = optim.AdamW(model.parameters(), lr=learning_rate)   # type of optimizer for modifying weights
+    criterion = nn.BCEWithLogitsLoss()                              # loss function
+
+    train_model(train_dataloader=train_dataloader, 
+                val_dataloader=val_dataloader, 
+                model=model, 
+                optimizer=optimizer, 
+                criterion=criterion, 
+                num_epochs=num_epochs, 
+                save_path=save_path)
+
+
+def improve_model(model_path, data_path, batch_size, num_epochs, save_path, learning_rate, device="cpu"):
+    train_dataset = Loader(data_path, 30)
+
+    generator = torch.Generator().manual_seed(42)
+    #train_dataset, val_dataset, _ = random_split(train_dataset, [0.4, 0.1, 0.5], generator=generator) # 80% train data, 20% test data
+    train_dataset, val_dataset = random_split(train_dataset, [0.8, 0.2], generator=generator) # 80% train data, 20% test data
+
+    train_dataloader = DataLoader(dataset=train_dataset,
+                                batch_size=batch_size,
+                                shuffle=True)
+    val_dataloader = DataLoader(dataset=val_dataset,
+                                batch_size=batch_size,
+                                shuffle = True)
+    
+    model = UNet(in_channels=3, num_classes=1).to(device)
+    model.load_state_dict(torch.load(model_path, map_location=torch.device(device)))
+
+    optimizer = optim.AdamW(model.parameters(), lr=learning_rate)   # type of optimizer for modifying weights
+    criterion = nn.BCEWithLogitsLoss()                              # loss function
+
+    train_model(train_dataloader=train_dataloader, 
+                val_dataloader=val_dataloader, 
+                model=model, 
+                optimizer=optimizer, 
+                criterion=criterion, 
+                num_epochs=num_epochs, 
+                save_path=save_path)
+
+    
+
+
+
+if __name__ == "__main__":
+    LEARNING_RATE = 3e-6
+    BATCH_SIZE = 30
+    EPOCHS = 5
+    DATA_PATH = "Data/"
+    MODEL_SAVE_PATH = "Model/models/model04.pth"
+    MODEL_PATH = "Model/models/model03.pth"
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    
+    #create_and_train_model(DATA_PATH, BATCH_SIZE, EPOCHS, MODEL_SAVE_PATH, LEARNING_RATE, device)
+
+    improve_model(MODEL_PATH, DATA_PATH, BATCH_SIZE, EPOCHS, MODEL_SAVE_PATH, LEARNING_RATE, device)
+
