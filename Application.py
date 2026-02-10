@@ -1,50 +1,73 @@
+from PyQt6.QtWidgets import QApplication, QWidget, QMainWindow, QPushButton, QFileDialog
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QPixmap
+from PyQt6 import uic
 
-#import torch
-import numpy as np
-import math
+from Application_UI import Ui_MainWindow
 
-from Model.components import UNet
-
-
+import sys
+import logging
+logger = logging.getLogger(__name__)
 
 
 
+def setup_logging():
+    logging.basicConfig(filename='debug.log', 
+                        level=logging.INFO, 
+                        format='[%(asctime)s] - %(levelname)s: %(message)s')
+    #logging.Formatter(fmt='[%(asctime)s] - %(levelname)s: %(message)s')
 
 
-def sin_fitting():
-    # Create random input and output data
-    x = np.linspace(-math.pi, math.pi, 2000)
-    y = np.sin(x)
 
-    # Randomly initialize weights
-    a = np.random.randn()
-    b = np.random.randn()
-    c = np.random.randn()
-    d = np.random.randn()
+class MainWindow(QMainWindow, Ui_MainWindow):
+    def __init__(self, *args, obj=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setupUi(self)
 
-    learning_rate = 1e-6
-    for t in range(20000):
-        # Forward pass: compute predicted y
-        # y = a + b x + c x^2 + d x^3
-        y_pred = a + b * x + c * x ** 2 + d * x ** 3
+        self.setFixedSize(QSize(804, 724))
 
-        # Compute and print loss
-        loss = np.square(y_pred - y).sum()
-        if t % 100 == 99:
-            print(t, loss)
+        self.imageSelectBtn.clicked.connect(self.imageSelectBtn_clicked)
 
-        # Backprop to compute gradients of a, b, c, d with respect to loss
-        grad_y_pred = 2.0 * (y_pred - y)
-        grad_a = grad_y_pred.sum()
-        grad_b = (grad_y_pred * x).sum()
-        grad_c = (grad_y_pred * x ** 2).sum()
-        grad_d = (grad_y_pred * x ** 3).sum()
 
-        # Update weights
-        a -= learning_rate * grad_a
-        b -= learning_rate * grad_b
-        c -= learning_rate * grad_c
-        d -= learning_rate * grad_d
+    def imageSelectBtn_clicked(self):
+        file_dialog = QFileDialog(self)
+        file_dialog.setWindowTitle("Select Image")
+        file_dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+        file_dialog.setViewMode(QFileDialog.ViewMode.Detail)
+        file_dialog.setNameFilters([
+            "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)",
+            "All files (*)"
+        ])
 
-    print(f'Result: y = {a} + {b} x + {c} x^2 + {d} x^3')
+        if file_dialog.exec():
+            selected_files = file_dialog.selectedFiles()
+            logger.info(f"Selected image: {selected_files[0]}")
+        else:
+            logger.info("Failed to select an image.")
+            return
+        
+        self.open_image(selected_files[0])
 
+    
+    def open_image(self, image_path: str):
+        pixmap = QPixmap(image_path)
+        self.imageLabel.setPixmap(pixmap)
+
+        # from here we pass the image to a background worker that uses the model to predict the mask
+        # todo
+
+
+
+
+if __name__ == "__main__":
+    setup_logging()
+
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+
+    logger.info("Starting program.")
+    try:
+        app.exec()
+    except:
+        logger.exception("The program exited with an exception")
