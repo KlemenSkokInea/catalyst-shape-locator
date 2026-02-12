@@ -80,7 +80,7 @@ class Worker(QRunnable):
         logger.debug(f"Predicted shape center: {None if center is None else center}")
 
         # draw mask edges
-        pixmap = draw_image_overlay(pred_mask, img)
+        pixmap = draw_image_overlay(pred_mask, img, shape_center=center)
 
         self.signals.result.emit((pixmap, center))
         self.signals.finished.emit(0)

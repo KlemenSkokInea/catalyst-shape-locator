@@ -4,15 +4,19 @@ import torch.nn.functional as F
 import torch
 
 import numpy as np
+from math import isclose
 
 
-def draw_image_overlay(mask: torch.Tensor, original: torch.Tensor) -> QPixmap:
+def draw_image_overlay(mask: torch.Tensor, original: torch.Tensor, shape_center=None) -> QPixmap:
     # detect and color edges on the mask
     #print(original.shape) # <- expected shape: [1,3,H,W]
     grayscale = mask.squeeze()
     original = original.squeeze()
     detected_edges = sobel_edge_detection(grayscale)
     colored = color_edges(original, detected_edges)
+
+    # draw a green line from middle to the shape center
+    colored = draw_shape_radius(colored, shape_center)
 
     pixmap = convert_rgb_to_pixmap(colored)
 
@@ -95,3 +99,48 @@ def shape_centroid(mask: torch.Tensor) -> torch.Tensor | None:
     cy = (img.sum(dim=1) * ys).sum() / mass
 
     return torch.tensor([cx - W/2, cy - H/2])
+
+
+def draw_shape_radius(canvas: torch.Tensor, shape_center: torch.Tensor, thickness=1) -> torch.Tensor:
+    """Draws a line from image center to the passed point"""
+
+    if shape_center is None: 
+        return canvas
+
+    _, H, W = canvas.shape
+    device = canvas.device
+    
+    # canvas center
+    ccx = W // 2
+    ccy = H // 2
+    # shape center
+    scx = shape_center[0].item()
+    scy = shape_center[1].item()
+
+    # line length
+    length = int(torch.hypot(
+        torch.tensor(scx - ccx), 
+        torch.tensor(scy - ccy))
+    .item())
+
+    if length == 0:
+        return canvas
+    
+    # parametric line
+    t = torch.linspace(0, length, 1, device=device)
+    # area of drawing
+    xs  = (ccx + t * (scx - ccx)).long()
+    ys  = (ccy + t * (scy - ccy)).long()
+
+    # draw line with thickness
+    for dx in range(-thickness, thickness+1):
+        for dy in range(-thickness, thickness+1):
+            xx = torch.clamp(xs + dx, 0, W-1)
+            yy = torch.clamp(ys + dy, 0, H-1)
+
+            canvas[0, yy, xx] = 0.0 # R
+            canvas[1, yy, xx] = 1.0 # G
+            canvas[2, yy, xx] = 0.0 # B
+
+
+    return canvas

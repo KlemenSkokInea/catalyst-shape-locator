@@ -9,6 +9,7 @@ from Application_UI import Ui_MainWindow
 from App.BackgroundWorker import Worker
 
 import sys
+import math
 import logging
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,16 @@ def setup_logging():
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)
 
+
+def coords_to_polar_deg(x: float, y: float) -> tuple[float, float]:
+    r = math.sqrt(x**2 + y**2)
+    phi = math.atan2(y, x)
+    phi = phi * 180 / math.pi
+
+    if phi < 0:
+        phi += 360.0
+
+    return (r, phi)
 
 
 class MainWindow(QMainWindow, Ui_MainWindow):
@@ -58,6 +69,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             logger.debug("Failed to select an image.")
             return
         
+        self.labelImagePath.setText(selected_files[0])
+        self.labelShapeDetected_status.setText("")
+        self.labelShapeCoordsCartesian_value.setText(f"")
+        self.labelShapeCoordsPolar_value.setText(f"")
+
         self.open_image(selected_files[0])
 
     
@@ -82,13 +98,21 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     # worker signal connections
     def worker_error(self, err): logger.error(err)
-    def worker_finished(self, n): logger.info("Worker is finished.")
+    def worker_finished(self, _): logger.info("Worker is finished.")
     def worker_collect_results(self, res: tuple[QPixmap, torch.Tensor]):
         (pixmap, center) = res
         self.show_pixmap(pixmap)
 
         logger.debug(f"Returned shape center: {center}")
-
+        if center is None:
+            self.labelShapeDetected_status.setText("False")
+            self.labelShapeCoordsCartesian_value.setText(f"")
+            self.labelShapeCoordsPolar_value.setText(f"")
+        else:
+            self.labelShapeDetected_status.setText("True")
+            self.labelShapeCoordsCartesian_value.setText(f"({round(center[0].item(), 2)}, {round(center[1].item(), 2)})")
+            (r, phi) = coords_to_polar_deg(center[0].item(), center[1].item())
+            self.labelShapeCoordsPolar_value.setText(f"({round(r, 2)}, {round(phi, 2)}°)")
 
 
     def show_pixmap(self, pixmap: QPixmap):
