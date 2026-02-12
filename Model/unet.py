@@ -52,7 +52,7 @@ class UNet(nn.Module):
 if __name__ == "__main__":
     double_conv = DoubleConv(256, 256)
     print(double_conv)
-                            
+
     # (batch size, channels, img h, img w)
     input_image = torch.rand((1, 3, 512, 512))
     model = UNet(3, 10)

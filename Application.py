@@ -3,8 +3,9 @@ from PyQt6.QtCore import QSize, Qt, QThreadPool
 from PyQt6.QtGui import QPixmap
 from PyQt6 import uic
 
-from Application_UI import Ui_MainWindow
+import torch
 
+from Application_UI import Ui_MainWindow
 from App.BackgroundWorker import Worker
 
 import sys
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 def setup_logging():
     logging.basicConfig(filename='debug.log', 
-                        level=logging.INFO, 
+                        level=logging.DEBUG, 
                         format='[%(asctime)s] - %(name)s -> %(levelname)-8s: %(message)s')
     
     # log to file AND on console
@@ -52,9 +53,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         if file_dialog.exec():
             selected_files = file_dialog.selectedFiles()
-            logger.info(f"Selected image: {selected_files[0]}")
+            logger.debug(f"Selected image: {selected_files[0]}")
         else:
-            logger.info("Failed to select an image.")
+            logger.debug("Failed to select an image.")
             return
         
         self.open_image(selected_files[0])
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     
     def open_image(self, image_path: str):
         self.show_pixmap(QPixmap(image_path))
+        
 
         self.start_worker(image_path)
         # from here we pass the image to a background worker that uses the model to predict the mask
@@ -72,14 +74,22 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                         image_path=image_path)
 
         worker.signals.error.connect(self.worker_error)
-        worker.signals.result.connect(self.show_pixmap)
+        worker.signals.result.connect(self.worker_collect_results)
         worker.signals.finished.connect(self.worker_finished)
 
         logger.info("Starting worker.")
         self.threadpool.start(worker)
 
+    # worker signal connections
     def worker_error(self, err): logger.error(err)
     def worker_finished(self, n): logger.info("Worker is finished.")
+    def worker_collect_results(self, res: tuple[QPixmap, torch.Tensor]):
+        (pixmap, center) = res
+        self.show_pixmap(pixmap)
+
+        logger.debug(f"Returned shape center: {center}")
+
+
 
     def show_pixmap(self, pixmap: QPixmap):
         self.imageLabel.setPixmap(pixmap)
@@ -98,3 +108,4 @@ if __name__ == "__main__":
         app.exec()
     except:
         logger.exception("The program exited with an exception")
+    logger.info("Closing program.")

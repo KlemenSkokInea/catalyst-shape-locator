@@ -1,8 +1,8 @@
 import os
 from PIL import Image
 from torch.utils.data.dataset import Dataset
-from torchvision import transforms
-from torchvision.transforms import InterpolationMode
+from torchvision import transforms # type: ignore
+from torchvision.transforms import InterpolationMode # type: ignore
 
 
 
