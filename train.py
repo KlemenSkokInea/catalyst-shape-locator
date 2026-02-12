@@ -179,6 +179,8 @@ if __name__ == "__main__":
     model_save_path = MODEL_SAVE_PATH
     model_path = None
 
+    logger.info("")
+
     if len(sys.argv) == 2:
         model_save_path = sys.argv[1]
     elif len(sys.argv) == 3:
