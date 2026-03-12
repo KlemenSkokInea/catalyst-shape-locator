@@ -1,9 +1,9 @@
+import torch
 from PyQt6.QtWidgets import QApplication, QWidget, QMainWindow, QPushButton, QFileDialog
 from PyQt6.QtCore import QSize, Qt, QThreadPool
 from PyQt6.QtGui import QPixmap
 from PyQt6 import uic
 
-import torch
 
 from Application_UI import Ui_MainWindow
 from App.BackgroundWorker import Worker
@@ -29,9 +29,10 @@ def setup_logging():
 
 
 def coords_to_polar_deg(x: float, y: float) -> tuple[float, float]:
+    """Convert coordinates from cartesian to polar."""
     r = math.sqrt(x**2 + y**2)
     phi = math.atan2(y, x)
-    phi = phi * 180 / math.pi
+    phi = phi * 180 / math.pi   # rad -> deg
 
     if phi < 0:
         phi += 360.0
@@ -79,11 +80,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     
     def open_image(self, image_path: str):
         self.show_pixmap(QPixmap(image_path))
-        
-
         self.start_worker(image_path)
-        # from here we pass the image to a background worker that uses the model to predict the mask
-        # todo
+
 
     def start_worker(self, image_path):
         worker = Worker(model_path=self.model_path, 
@@ -131,5 +129,6 @@ if __name__ == "__main__":
     try:
         app.exec()
     except:
-        logger.exception("The program exited with an exception")
+        logger.exception("The program exited with an exception.")
+
     logger.info("Closing program.")

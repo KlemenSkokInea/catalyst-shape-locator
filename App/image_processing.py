@@ -109,7 +109,7 @@ def draw_shape_radius(canvas: torch.Tensor, shape_center: torch.Tensor, thicknes
 
     _, H, W = canvas.shape
     device = canvas.device
-    
+
     # canvas center
     ccx = W // 2
     ccy = H // 2
@@ -120,8 +120,8 @@ def draw_shape_radius(canvas: torch.Tensor, shape_center: torch.Tensor, thicknes
     # line length
     length = int(torch.hypot(
         torch.tensor(scx - ccx), 
-        torch.tensor(scy - ccy))
-    .item())
+        torch.tensor(scy - ccy)
+    ).item())
 
     if length == 0:
         return canvas

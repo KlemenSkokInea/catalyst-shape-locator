@@ -2,7 +2,7 @@ import torch
 from torch import optim, nn
 from torch.utils.data import DataLoader, random_split
 import torch.nn.functional as F
-from torchvision import transforms
+from torchvision import transforms # type: ignore
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -29,7 +29,7 @@ def show_image(original, prediction):
     for i in range(1, 3): 
         fig.add_subplot(1, 2, i)
         if i == 1:
-            plt.imshow(img, cmap="gray")
+            plt.imshow(original, cmap="gray")
         else:
             plt.imshow(prediction, cmap="gray")
     plt.show()
@@ -48,7 +48,40 @@ def show_image(original, prediction):
 
 
 
-def single_image_inference(image_pth, model_pth, device):
+def single_image_inference_original(image_pth, model_pth, device):
+    model = UNet(in_channels=3, num_classes=1).to(device)
+    model.load_state_dict(torch.load(model_pth, map_location=torch.device(device)))
+
+    transform = transforms.Compose([
+        transforms.Resize((512, 512)),
+        transforms.ToTensor()])
+
+    img = transform(Image.open(image_pth)).float().to(device)
+    img = img.unsqueeze(0)
+   
+    pred_mask = model(img)
+
+    img = img.squeeze(0).cpu().detach()
+    img = img.permute(1, 2, 0)
+
+    pred_mask = pred_mask.squeeze(0).cpu().detach()
+    pred_mask = pred_mask.permute(1, 2, 0)
+    pred_mask[pred_mask < 0]=0
+    pred_mask[pred_mask > 0]=1
+
+    fig = plt.figure()
+    for i in range(1, 3): 
+        fig.add_subplot(1, 2, i)
+        if i == 1:
+            plt.imshow(img, cmap="gray")
+        else:
+            plt.imshow(pred_mask, cmap="gray")
+    plt.show()
+
+
+
+
+def single_image_inference_v1(image_pth, model_pth, device):
     model = UNet(in_channels=3, num_classes=1).to(device)
     model.load_state_dict(torch.load(model_pth, map_location=torch.device(device)))
 
@@ -104,13 +137,20 @@ def single_image_inference_v2(image_pth, model_pth, device):
         #pred_mask = (probs > 0.1).float()
         pred_mask = probs.float()
 
-
+    print(f"logits size: {logits.size()}")
+    print(f"probs size: {probs.size()}")
+    print(f"pred_mask size: {pred_mask.size()}")
+    print("="*30)
     print("logits:", logits.min().item(), logits.max().item())
     print("probs :", probs.min().item(), probs.max().item())
     print("mask  :", pred_mask.min().item(), pred_mask.max().item())
 
+    unique_vals = torch.unique(img)
+    print("unique image values:", unique_vals)
     unique_vals = torch.unique(pred_mask)
     print("unique mask values:", unique_vals)
+
+
 
     img_np = img.squeeze().permute(1,2,0).cpu().numpy()
     mask_np = pred_mask.squeeze().cpu().numpy()
@@ -135,7 +175,7 @@ def single_image_inference_v2(image_pth, model_pth, device):
 
 
 if __name__ == "__main__":
-    model_path = "Model/models/model10.pth"
+    model_path = "Model/models/model14.pth"
     image_path = "Data/train/8354442.png"
     mask_path = "Data/manual_test_masks/8423746.png"
 

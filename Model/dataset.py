@@ -36,7 +36,7 @@ class Loader(Dataset):
         mask = Image.open(self.masks[index]).convert("L")
 
         return self.img_transform(img), self.mask_transform(mask)
-    
+
     def __len__(self):
         return len(self.images)
     
@@ -53,4 +53,3 @@ class Loader(Dataset):
         except:
             print(F"Unable to load image: {path}.")
             return None
-        
