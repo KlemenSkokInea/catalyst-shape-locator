@@ -47,7 +47,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.threadpool = QThreadPool()
 
-        self.model_path = "Model/models/model15.pth"
+        self.model_path = "Model/trained/model02.pth"
 
         self.setFixedSize(QSize(804, 724))
         self.imageSelectBtn.clicked.connect(self.imageSelectBtn_clicked)

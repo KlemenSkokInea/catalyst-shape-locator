@@ -48,7 +48,7 @@ def combined_loss(logits, targets):
 
 
 
-def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, num_epochs, save_path):
+def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, num_epochs, save_path, device="cpu"):
     # training
     for epoch in tqdm(range(num_epochs)):
 
@@ -103,7 +103,7 @@ def train_model(train_dataloader, val_dataloader, model, optimizer, criterion, n
 
         
     torch.save(model.state_dict(), save_path)
-    logger.info(f"Training complete: {save_path}")
+    #logger.info(f"Training complete: {save_path}")
 
 
 
@@ -132,7 +132,8 @@ def create_and_train_model(data_path, batch_size, num_epochs, num_images, save_p
                 optimizer=optimizer, 
                 criterion=criterion, 
                 num_epochs=num_epochs, 
-                save_path=save_path)
+                save_path=save_path,
+                device=device)
 
 
 def improve_model(model_path, data_path, batch_size, num_epochs, num_images, save_path, learning_rate, device="cpu"):
@@ -161,17 +162,18 @@ def improve_model(model_path, data_path, batch_size, num_epochs, num_images, sav
                 optimizer=optimizer, 
                 criterion=criterion, 
                 num_epochs=num_epochs, 
-                save_path=save_path)
+                save_path=save_path,
+                device=device)
 
 
 
 
 
 if __name__ == "__main__":
-    LEARNING_RATE = 3e-4
-    BATCH_SIZE = 30
+    LEARNING_RATE = 2e-4
+    BATCH_SIZE = 4  # smaller batch size; used to be way too high
     NUM_IMAGES = None # None for entire dataset
-    EPOCHS = 1
+    EPOCHS = 5      # or 10
     DATA_PATH = "Data/"
     MODEL_PATH = "Model/models/model12.pth"
     MODEL_SAVE_PATH = "Model/models/model69.pth"
@@ -188,10 +190,14 @@ if __name__ == "__main__":
         model_save_path = sys.argv[2]
         logger.info(f"Improving model: {model_path}")
 
+
+    # select the device to be used
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
+    logger.info(f"CUDA is{" not" if device == "cpu" else ""} available.")
+    logger.info(f"Using device: {torch.cuda.get_device_name(0) if device != "cpu" else "cpu"}")
+
+
     logger.info(f"Trained model will be saved as: {model_save_path}")
-
-
-    device = "cuda" if torch.cuda.is_available() else "cpu"
 
     if model_path is None:
         create_and_train_model(DATA_PATH, BATCH_SIZE, EPOCHS, NUM_IMAGES, model_save_path, LEARNING_RATE, device)
