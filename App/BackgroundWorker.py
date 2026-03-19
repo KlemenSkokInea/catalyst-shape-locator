@@ -46,7 +46,7 @@ class Worker(QRunnable):
             return
 
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = "cuda:0" if torch.cuda.is_available() else "cpu"
 
         logger.debug("Loading the model...")
         model = UNet(in_channels=3, num_classes=1).to(device)
@@ -69,10 +69,12 @@ class Worker(QRunnable):
         # log result:
         logger.debug(f"Predicted mask properties: shape={pred_mask.shape}, min={pred_mask.min().item()}, max={pred_mask.max().item()}")
         
-        pred_mask[pred_mask >= 0.3]=1
-        pred_mask[pred_mask < 0.3]=0
+        pred_mask[pred_mask >= 0.5]=1
+        pred_mask[pred_mask < 0.5]=0
 
-        # convert the redicted mask to image do display
+        #logger.debug(f"Predicted mask unique values: {torch.unique(pred_mask)}")
+
+        # convert the predicted mask to image do display
         # the pred_mask tensor size should be: torch.Size([1, 1, 512, 512])
 
         # calculate position of the mask patch (what we're looking for)

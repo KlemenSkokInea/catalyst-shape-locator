@@ -171,7 +171,7 @@ def improve_model(model_path, data_path, batch_size, num_epochs, num_images, sav
 
 if __name__ == "__main__":
     LEARNING_RATE = 2e-4
-    BATCH_SIZE = 4  # smaller batch size; used to be way too high
+    BATCH_SIZE = 6  # smaller batch size; used to be way too high
     NUM_IMAGES = None # None for entire dataset
     EPOCHS = 5      # or 10
     DATA_PATH = "Data/"

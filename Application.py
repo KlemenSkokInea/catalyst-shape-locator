@@ -110,7 +110,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.labelShapeDetected_status.setText("True")
             self.labelShapeCoordsCartesian_value.setText(f"({round(center[0].item(), 2)}, {round(center[1].item(), 2)})")
             (r, phi) = coords_to_polar_deg(center[0].item(), center[1].item())
-            self.labelShapeCoordsPolar_value.setText(f"({round(r, 2)}, {round(phi, 2)}°)")
+            self.labelShapeCoordsPolar_value.setText(f"({round(r, 2)}, {round(phi, 2)}deg)")
 
 
     def show_pixmap(self, pixmap: QPixmap):

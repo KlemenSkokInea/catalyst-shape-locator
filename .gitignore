@@ -5,6 +5,8 @@ Data/
 .*/
 
 *.pth
+*.pt
+
 *.log
 
 mypy.ini

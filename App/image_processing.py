@@ -2,6 +2,9 @@ from PyQt6.QtGui import QPixmap, QImage
 
 import torch.nn.functional as F
 import torch
+from torchvision.transforms.functional import to_pil_image, to_tensor
+
+from PIL import ImageDraw
 
 import numpy as np
 from math import isclose
@@ -85,20 +88,21 @@ def convert_to_pixmap(prediction: torch.Tensor) -> QPixmap:
 def shape_centroid(mask: torch.Tensor) -> torch.Tensor | None:
     """Compute the center of a shape in the mask"""
 
-    img = mask.squeeze()
-    H, W = img.shape
+    mask = mask.squeeze(0)
+    _, H, W = mask.shape
+    m = mask[0] # [H, W]
 
-    xs = torch.arange(W, device=img.device)
-    ys = torch.arange(H, device=img.device)
+    xs = torch.arange(W, dtype=torch.float32, device=mask.device)
+    ys = torch.arange(H, dtype=torch.float32, device=mask.device)
 
-    mass = img.sum()
-    if mass == 0:
-        return None
+    total = mask.sum()
+    if total == 0:
+        return torch.tensor([W / 2, H / 2], dtype=torch.float32, device=mask.device)
 
-    cx = (img.sum(dim=0) * xs).sum() / mass
-    cy = (img.sum(dim=1) * ys).sum() / mass
+    x_center = (m.sum(dim=0) @ xs) / total
+    y_center = (m.sum(dim=1) @ ys) / total
 
-    return torch.tensor([cx - W/2, cy - H/2])
+    return torch.tensor([x_center, y_center])
 
 
 def draw_shape_radius(canvas: torch.Tensor, shape_center: torch.Tensor, thickness=1) -> torch.Tensor:
@@ -108,39 +112,11 @@ def draw_shape_radius(canvas: torch.Tensor, shape_center: torch.Tensor, thicknes
         return canvas
 
     _, H, W = canvas.shape
-    device = canvas.device
+    center = (W // 2, H // 2)
+    x, y = int(shape_center[0].item()), int(shape_center[1].item())
 
-    # canvas center
-    ccx = W // 2
-    ccy = H // 2
-    # shape center
-    scx = shape_center[0].item()
-    scy = shape_center[1].item()
+    pil_img = to_pil_image(canvas)
+    draw = ImageDraw.Draw(pil_img)
+    draw.line([center, (x, y)], fill=(0, 255, 0), width=2)
 
-    # line length
-    length = int(torch.hypot(
-        torch.tensor(scx - ccx), 
-        torch.tensor(scy - ccy)
-    ).item())
-
-    if length == 0:
-        return canvas
-    
-    # parametric line
-    t = torch.linspace(0, length, 1, device=device)
-    # area of drawing
-    xs  = (ccx + t * (scx - ccx)).long()
-    ys  = (ccy + t * (scy - ccy)).long()
-
-    # draw line with thickness
-    for dx in range(-thickness, thickness+1):
-        for dy in range(-thickness, thickness+1):
-            xx = torch.clamp(xs + dx, 0, W-1)
-            yy = torch.clamp(ys + dy, 0, H-1)
-
-            canvas[0, yy, xx] = 0.0 # R
-            canvas[1, yy, xx] = 1.0 # G
-            canvas[2, yy, xx] = 0.0 # B
-
-
-    return canvas
+    return to_tensor(pil_img)
